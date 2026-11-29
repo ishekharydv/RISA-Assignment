@@ -1,10 +1,9 @@
 'use strict';
 // Vercel serverless entry point.
-// All imports are deferred so any startup error is caught and returned as JSON
-// (instead of a generic FUNCTION_INVOCATION_FAILED with no body).
+// All imports are deferred so any startup error is caught and returned as JSON.
 module.exports = async (req, res) => {
   try {
-    const { handleRequest } = require('../server');
+    const { handleRequest } = require('../app');
     return await handleRequest(req, res);
   } catch (err) {
     res.statusCode = 500;

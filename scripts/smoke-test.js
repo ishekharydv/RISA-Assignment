@@ -16,7 +16,7 @@ if (fs.existsSync(SRC_DB)) {
   new DatabaseSync(SRC_DB).exec(`VACUUM INTO '${process.env.DB_PATH.replace(/'/g, "''")}'`);
 }
 
-const { server } = require('../server');
+const { server } = require('../app');
 const etl = require('../src/etl');
 etl.importWorkbook({ keepWorkspace: false });
 require('../src/metrics').invalidate();
