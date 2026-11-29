@@ -169,10 +169,14 @@ async function handleApi(req, res, url) {
     if (!m) continue;
     try {
       const body = ['POST', 'PATCH', 'PUT'].includes(req.method) ? await readBody(req) : {};
-      let out = await fn(m.groups || {}, url.searchParams, body, req);
+      if (req.headers['x-with-workspace'] === '1' && body && typeof body === 'object' && body._sync) {
+        ws.importTasksWorkspace(body._sync);
+        delete body._sync;
+      }
+      const out = await fn(m.groups || {}, url.searchParams, body, req);
       if (out === null || out === undefined) return send(res, 404, { error: 'Not found' });
-      if (req.headers['x-with-workspace'] === '1' && out && typeof out === 'object' && !Array.isArray(out)) {
-        out = { ...out, _workspace: ws.exportTasksWorkspace() };
+      if (req.headers['x-with-workspace'] === '1') {
+        return send(res, req.method === 'POST' ? 201 : 200, { data: out, _workspace: ws.exportTasksWorkspace() });
       }
       return send(res, req.method === 'POST' ? 201 : 200, out);
     } catch (e) {

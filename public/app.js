@@ -45,8 +45,13 @@ async function api(path, opts = {}) {
   const method = (opts.method || 'GET').toUpperCase();
   const trackWorkspace = method !== 'GET' && (path.startsWith('/api/tasks') || path.startsWith('/api/items') || path === '/api/chat');
   const headers = { 'Content-Type': 'application/json', ...(trackWorkspace ? { 'X-With-Workspace': '1' } : {}), ...(opts.headers || {}) };
+  let payload = opts.body;
+  if (trackWorkspace && method !== 'DELETE') {
+    const saved = getSavedTaskWorkspace();
+    if (saved) payload = { ...(payload && typeof payload === 'object' ? payload : {}), _sync: saved };
+  }
   let res;
-  try { res = await fetch(path, { ...opts, headers, body: opts.body ? JSON.stringify(opts.body) : undefined }); }
+  try { res = await fetch(path, { ...opts, headers, body: payload ? JSON.stringify(payload) : undefined }); }
   catch { throw new Error('Cannot reach the server — is it still running?'); }
   const data = await res.json().catch(() => ({}));
   if (res.status === 404 && !opts._retried && (path.startsWith('/api/tasks/') || path.startsWith('/api/items/'))) {
@@ -57,7 +62,10 @@ async function api(path, opts = {}) {
     }
   }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  if (data && data._workspace) saveTaskWorkspace(data._workspace);
+  if (data && data._workspace !== undefined && Object.prototype.hasOwnProperty.call(data, 'data')) {
+    saveTaskWorkspace(data._workspace);
+    return data.data;
+  }
   if (path === '/api/admin/reimport' && opts.body && opts.body.reset) {
     try { localStorage.removeItem(TASK_STORE_KEY); } catch {}
   }
