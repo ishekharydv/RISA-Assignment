@@ -1,23 +1,19 @@
 'use strict';
-let handleRequest;
-let loadError = null;
-try {
-  ({ handleRequest } = require('../server'));
-} catch (err) {
-  loadError = err;
-}
-
-module.exports = (req, res) => {
-  if (loadError) {
+// Vercel serverless entry point.
+// All imports are deferred so any startup error is caught and returned as JSON
+// (instead of a generic FUNCTION_INVOCATION_FAILED with no body).
+module.exports = async (req, res) => {
+  try {
+    const { handleRequest } = require('../server');
+    return await handleRequest(req, res);
+  } catch (err) {
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify({
-      error: loadError.message,
-      code: loadError.code,
+      error: err.message,
+      code: err.code,
       node: process.version,
-      stack: loadError.stack,
+      stack: (err.stack || '').split('\n').slice(0, 8),
     }));
-    return;
   }
-  return handleRequest(req, res);
 };
