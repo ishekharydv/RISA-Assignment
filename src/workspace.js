@@ -289,9 +289,50 @@ function taskSummary() {
 
 function activity(limit = 50) { return db.prepare('SELECT * FROM activity_log ORDER BY id DESC LIMIT ?').all(Math.max(1, Math.min(500, Math.floor(+limit) || 50))); }
 
+function exportTasksWorkspace() {
+  return {
+    tasks: db.prepare('SELECT * FROM tasks ORDER BY id').all(),
+    action_items: db.prepare('SELECT * FROM action_items ORDER BY id').all(),
+  };
+}
+
+function importTasksWorkspace(b) {
+  must(b && Array.isArray(b.tasks) && Array.isArray(b.action_items), 'tasks[] and action_items[] required');
+  must(b.tasks.length <= LIMITS.tasks, 'Too many tasks');
+  tx(() => {
+    db.exec('DELETE FROM action_items; DELETE FROM tasks;');
+    const insT = db.prepare(`INSERT INTO tasks (id, title, description, campaign_id, owner_id, due_date, status, priority, source, kpi, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+    let maxTaskId = 0;
+    for (const t of b.tasks) {
+      const id = Number(t.id);
+      if (!Number.isInteger(id) || id <= 0) continue;
+      if (id > maxTaskId) maxTaskId = id;
+      const status = TASK_STATUSES.includes(t.status) ? t.status : 'todo';
+      const priority = PRIORITIES.includes(t.priority) ? t.priority : 'medium';
+      const source = TASK_SOURCES.includes(t.source) ? t.source : 'manual';
+      insT.run(id, clean(t.title, 200) || 'Untitled task', clean(t.description, 4000), t.campaign_id || null, t.owner_id || null, t.due_date || null, status, priority, source, clean(t.kpi, 300), t.created_at || nowIst(), t.updated_at || nowIst());
+    }
+    const insI = db.prepare('INSERT INTO action_items (id, task_id, text, done, created_at) VALUES (?,?,?,?,?)');
+    let maxItemId = 0;
+    for (const a of b.action_items) {
+      const id = Number(a.id);
+      const taskId = Number(a.task_id);
+      if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(taskId) || taskId <= 0) continue;
+      if (id > maxItemId) maxItemId = id;
+      insI.run(id, taskId, clean(a.text, 300) || 'Item', a.done ? 1 : 0, a.created_at || nowIst());
+    }
+    db.prepare("DELETE FROM sqlite_sequence WHERE name IN ('tasks','action_items')").run();
+    if (maxTaskId) db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES ('tasks', ?)").run(maxTaskId);
+    if (maxItemId) db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES ('action_items', ?)").run(maxItemId);
+  });
+  metrics.invalidate();
+}
+
 module.exports = {
   TASK_STATUSES, PRIORITIES, CAMPAIGN_STATUSES, DECISIONS, TASK_SOURCES, ValidationError, isDate,
   listOwners, createOwner, getCampaign, createCampaign, updateCampaign, deleteCampaign,
   listEntries, addEntry, deleteEntry, listTasks, getTask, createTask, createTasks, updateTask, deleteTask,
   addItem, updateItem, deleteItem, taskSummary, activity, findDuplicate,
+  exportTasksWorkspace, importTasksWorkspace,
 };

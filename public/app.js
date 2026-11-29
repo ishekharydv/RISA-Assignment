@@ -26,12 +26,41 @@ const clampDate = (s) => (!isIsoDate(s) ? HIST.end : s < HIST.start ? HIST.start
 const normTitle = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9₹]+/g, ' ').trim();
 const hasOpenTask = (title, campaignId) => S.tasks.some((t) => t.status !== 'done' && (t.campaign_id || '') === (campaignId || '') && normTitle(t.title) === normTitle(title));
 
+const TASK_STORE_KEY = 'cf_tasks_workspace_v1';
+function getSavedTaskWorkspace() {
+  try {
+    const raw = localStorage.getItem(TASK_STORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.action_items) ? parsed : null;
+  } catch { return null; }
+}
+function saveTaskWorkspace(snap) {
+  if (snap && Array.isArray(snap.tasks) && Array.isArray(snap.action_items)) {
+    try { localStorage.setItem(TASK_STORE_KEY, JSON.stringify(snap)); } catch {}
+  }
+}
+
 async function api(path, opts = {}) {
+  const method = (opts.method || 'GET').toUpperCase();
+  const trackWorkspace = method !== 'GET' && (path.startsWith('/api/tasks') || path.startsWith('/api/items') || path === '/api/chat');
+  const headers = { 'Content-Type': 'application/json', ...(trackWorkspace ? { 'X-With-Workspace': '1' } : {}), ...(opts.headers || {}) };
   let res;
-  try { res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined }); }
+  try { res = await fetch(path, { ...opts, headers, body: opts.body ? JSON.stringify(opts.body) : undefined }); }
   catch { throw new Error('Cannot reach the server — is it still running?'); }
   const data = await res.json().catch(() => ({}));
+  if (res.status === 404 && !opts._retried && (path.startsWith('/api/tasks/') || path.startsWith('/api/items/'))) {
+    const saved = getSavedTaskWorkspace();
+    if (saved) {
+      await fetch('/api/workspace/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(saved) }).catch(() => {});
+      return api(path, { ...opts, _retried: true });
+    }
+  }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (data && data._workspace) saveTaskWorkspace(data._workspace);
+  if (path === '/api/admin/reimport' && opts.body && opts.body.reset) {
+    try { localStorage.removeItem(TASK_STORE_KEY); } catch {}
+  }
   return data;
 }
 function toast(msg, err) {
@@ -80,7 +109,14 @@ function chart(canvas, cfg) {
 }
 
 async function loadCore() {
-  const [m, owners, tasks] = await Promise.all([api(`/api/metrics?asOf=${S.asOf}`), api('/api/owners'), api('/api/tasks')]);
+  const saved = getSavedTaskWorkspace();
+  const tasksPromise = saved
+    ? api('/api/workspace/tasks', { method: 'POST', body: saved }).then((r) => r.tasks).catch(() => api('/api/tasks'))
+    : api('/api/tasks').then(async (list) => {
+        api('/api/workspace/tasks').then(saveTaskWorkspace).catch(() => {});
+        return list;
+      });
+  const [m, owners, tasks] = await Promise.all([api(`/api/metrics?asOf=${S.asOf}`), api('/api/owners'), tasksPromise]);
   S.m = m; S.owners = owners; S.tasks = tasks;
   const open = tasks.filter((t) => t.status !== 'done').length, overdue = tasks.filter((t) => t.overdue).length;
   const tc = $('#taskCount'); tc.textContent = overdue ? `${open} · ${overdue}!` : open; tc.classList.toggle('alert', overdue > 0);

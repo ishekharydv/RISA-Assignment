@@ -123,6 +123,11 @@ on('PATCH', '/api/items/:id', (p, q, b) => ws.updateItem(intId(p.id), b, 'user')
 on('DELETE', '/api/items/:id', (p) => ws.deleteItem(intId(p.id), 'user'));
 
 on('GET', '/api/activity', (p, q) => ws.activity(q.get('limit') || 100));
+on('GET', '/api/workspace/tasks', () => ws.exportTasksWorkspace());
+on('POST', '/api/workspace/tasks', (p, q, b) => {
+  ws.importTasksWorkspace(b);
+  return { ok: true, tasks: ws.listTasks({}) };
+});
 
 on('POST', '/api/chat', async (p, q, b, req) => {
   if (typeof b.message !== 'string' || !b.message.trim()) throw new ws.ValidationError('message required');
@@ -164,8 +169,11 @@ async function handleApi(req, res, url) {
     if (!m) continue;
     try {
       const body = ['POST', 'PATCH', 'PUT'].includes(req.method) ? await readBody(req) : {};
-      const out = await fn(m.groups || {}, url.searchParams, body, req);
+      let out = await fn(m.groups || {}, url.searchParams, body, req);
       if (out === null || out === undefined) return send(res, 404, { error: 'Not found' });
+      if (req.headers['x-with-workspace'] === '1' && out && typeof out === 'object' && !Array.isArray(out)) {
+        out = { ...out, _workspace: ws.exportTasksWorkspace() };
+      }
       return send(res, req.method === 'POST' ? 201 : 200, out);
     } catch (e) {
       const status = e.status || 500;
