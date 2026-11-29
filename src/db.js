@@ -2,14 +2,20 @@
 // Persistence layer: Node's built-in SQLite (node:sqlite, Node >= 22.5).
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 process.removeAllListeners('warning');
 process.on('warning', (w) => { if (w.name !== 'ExperimentalWarning') console.warn(w); });
 const { DatabaseSync } = require('node:sqlite');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
-const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'app.db');
+const IS_VERCEL = Boolean(process.env.VERCEL);
+const BUNDLED_DB = path.join(DATA_DIR, 'app.db');
+const DB_PATH = process.env.DB_PATH || (IS_VERCEL ? path.join(os.tmpdir(), 'app.db') : BUNDLED_DB);
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+if (IS_VERCEL && !process.env.DB_PATH && !fs.existsSync(DB_PATH) && fs.existsSync(BUNDLED_DB)) {
+  fs.copyFileSync(BUNDLED_DB, DB_PATH);
+}
 
 const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');

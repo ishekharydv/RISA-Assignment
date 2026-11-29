@@ -78,7 +78,7 @@ const cid = (v) => String(v || 'default').replace(/[^\w-]/g, '').slice(0, 64) ||
 // Per-IP rate limit for the chat endpoint (each call may hit a paid LLM).
 const hits = new Map();
 function rateLimit(req, max = 30, windowMs = 60_000) {
-  const ip = req.socket.remoteAddress || 'x'; const now = Date.now();
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'x'; const now = Date.now();
   const arr = (hits.get(ip) || []).filter((t) => now - t < windowMs);
   if (arr.length >= max) throw new ws.ValidationError('Too many messages — wait a minute and try again', 429);
   arr.push(now); hits.set(ip, arr);
@@ -141,10 +141,13 @@ on('POST', '/api/admin/reimport', (p, q, b) => {
 // Blocks cross-site writes (CSRF) and DNS rebinding: writes must come from this origin as JSON,
 // and the Host header must be a local name (extend with ALLOWED_HOSTS when deploying).
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const VERCEL_HOST = /\.vercel\.app$/i;
 const EXTRA_HOSTS = (process.env.ALLOWED_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean);
+const VERCEL_ENV_HOSTS = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL].filter(Boolean);
 function guard(req) {
   const host = req.headers.host || '';
-  if (!LOCAL_HOST.test(host) && !EXTRA_HOSTS.includes(host)) throw new ws.ValidationError('Host not allowed', 403);
+  const allowedOnVercel = process.env.VERCEL && (VERCEL_HOST.test(host) || VERCEL_ENV_HOSTS.includes(host));
+  if (!LOCAL_HOST.test(host) && !allowedOnVercel && !EXTRA_HOSTS.includes(host)) throw new ws.ValidationError('Host not allowed', 403);
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
   const origin = req.headers.origin;
   if (origin && origin !== `http://${host}` && origin !== `https://${host}`) throw new ws.ValidationError('Cross-origin request blocked', 403);
@@ -191,13 +194,15 @@ function serveStatic(req, res, url) {
   });
 }
 
-const server = http.createServer((req, res) => {
+function handleRequest(req, res) {
   let url;
   try { url = new URL(req.url, 'http://localhost'); } catch { return send(res, 400, 'Bad request'); }
   if (url.pathname.startsWith('/api/')) return handleApi(req, res, url);
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
   return serveStatic(req, res, url);
-});
+}
+
+const server = http.createServer(handleRequest);
 
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
@@ -206,4 +211,4 @@ if (require.main === module) {
     console.log(`  AI assistant: deterministic analyst${llm.enabled() ? ` + Gemini (${llm.MODEL})` : ' (set GEMINI_API_KEY in .env to add Gemini for open-ended questions)'}\n`);
   });
 }
-module.exports = { server };
+module.exports = { server, handleRequest };
