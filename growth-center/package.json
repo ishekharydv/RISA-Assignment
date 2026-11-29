@@ -1,0 +1,23 @@
+{
+  "name": "campusfest-growth-command-center",
+  "version": "1.0.0",
+  "description": "Growth Command Center for CampusFest 2025: analytics, campaign execution and an AI growth analyst",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "import": "node src/etl.js",
+    "reset": "node src/etl.js --reset",
+    "test": "node scripts/smoke-test.js"
+  },
+  "author": "Chandra Shekhar Yadav",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "chart.js": "^4.6.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "private": true
+}

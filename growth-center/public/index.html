@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>CampusFest Growth Command Center</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app chat-open" id="app">
+    <div class="nav-backdrop" id="navBackdrop" aria-hidden="true"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="logo">CF</div><div><b>Growth Command Center</b><span>CampusFest 2025 · Attendee growth</span></div></div>
+      <nav class="nav" id="nav">
+        <a href="#/overview" data-view="overview"><span class="ico">◎</span>Overview</a>
+        <a href="#/campaigns" data-view="campaigns"><span class="ico">▤</span>Campaigns</a>
+        <a href="#/diagnose" data-view="diagnose"><span class="ico">⚕</span>Diagnose</a>
+        <a href="#/plan" data-view="plan"><span class="ico">★</span>Recommendations</a>
+        <a href="#/simulate" data-view="simulate"><span class="ico">⇄</span>What-if simulator</a>
+        <a href="#/tasks" data-view="tasks"><span class="ico">☑</span>Execution board<span class="count" id="taskCount">0</span></a>
+        <a href="#/activity" data-view="activity"><span class="ico">⟲</span>Activity &amp; data</a>
+      </nav>
+      <div class="foot" id="footInfo">Loading…</div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <button class="btn ghost menu-btn" id="menuBtn" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <div class="title" id="viewTitle">Overview</div>
+        <label class="row small muted asof" title="All numbers are computed as of the end of this day (IST). Registration statuses use the latest version on or before it, so no future data leaks in.">
+          <span class="asof-label">Snapshot as of</span>
+          <input type="date" id="asOf" min="2025-01-15" max="2025-04-20">
+        </label>
+        <div class="seg" id="presets">
+          <button data-d="2025-03-15">15 Mar (plan revision)</button>
+          <button data-d="2025-04-11">Eve of event</button>
+          <button data-d="2025-04-20">Final</button>
+        </div>
+        <span class="pill phase" id="phasePill">—</span>
+        <button class="btn" id="toggleChat" title="Show/hide AI analyst" aria-controls="chat" aria-expanded="false">✦ AI analyst</button>
+      </div>
+      <div class="content" id="view"></div>
+    </main>
+
+    <aside class="chat" id="chat">
+      <header>
+        <div class="av">AI</div>
+        <div style="margin-right:auto"><b>Growth Analyst</b><span id="chatMode">Grounded in live data</span></div>
+        <button class="btn ghost sm" id="chatClear" title="Clear conversation">Clear</button>
+        <button class="btn ghost sm" id="chatClose" title="Close">✕</button>
+      </header>
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+      <form class="composer" id="composer">
+        <textarea id="chatInput" rows="1" maxlength="2000" aria-label="Message the AI analyst" placeholder="Ask about performance, causes, next steps… or “turn these into tasks”"></textarea>
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+    </aside>
+    <button class="btn primary chat-fab" id="chatFab">✦ Ask the AI analyst</button>
+  </div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <script src="/vendor/chart.umd.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
